@@ -4,7 +4,7 @@
 
 EchoLens turns app reviews, support conversations and survey responses into product insights. Teams drowning in unstructured feedback struggle to see which problems recur, how sentiment is moving and which issues are suddenly growing. EchoLens answers those questions with a reproducible ML pipeline, an interactive dashboard and a live AI analyst whose answers cite the customer feedback they rely on.
 
-It was built as a portfolio project for the Enterpret ML internship. The deployed dataset contains **207,552 processed feedback records across six workspaces** (Spotify, Apple, Amazon, Uber, Delta Air Lines and Xbox). Source data is historical; survey examples are synthetic and labelled as such.
+The deployed dataset contains **207,552 processed feedback records across six workspaces** (Spotify, Apple, Amazon, Uber, Delta Air Lines and Xbox). Source data is historical; survey examples are synthetic and labelled as such.
 
 ## Badges
 
