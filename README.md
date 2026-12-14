@@ -4,12 +4,14 @@
 
 EchoLens turns app reviews, support conversations and survey responses into product insights. Teams drowning in unstructured feedback struggle to see which problems recur, how sentiment is moving and which issues are suddenly growing. EchoLens answers those questions with a reproducible ML pipeline, an interactive dashboard and a live AI analyst whose answers cite the customer feedback they rely on.
 
+**Project site: [simran-kalkeri.github.io/echolens](https://simran-kalkeri.github.io/echolens/)**. It walks through six real spikes the pipeline caught, with the analyst's cited summaries, and links to the [live dashboard](https://simran-kalkeri.github.io/echolens/app/) and the [API on Render](https://echolens-api-0ok3.onrender.com/docs).
+
 The deployed dataset contains **207,552 processed feedback records across six workspaces** (Spotify, Apple, Amazon, Uber, Delta Air Lines and Xbox). Source data is historical; survey examples are synthetic and labelled as such.
 
 ## Badges
 
 [![Backend checks](https://github.com/simran-kalkeri/echolens/actions/workflows/backend-checks.yml/badge.svg)](https://github.com/simran-kalkeri/echolens/actions/workflows/backend-checks.yml)
-[![Deploy dashboard to GitHub Pages](https://github.com/simran-kalkeri/echolens/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/simran-kalkeri/echolens/actions/workflows/deploy-pages.yml)
+[![Deploy site and dashboard to GitHub Pages](https://github.com/simran-kalkeri/echolens/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/simran-kalkeri/echolens/actions/workflows/deploy-pages.yml)
 [![Frontend version](https://img.shields.io/badge/web-v0.1.0-blue)](web/package.json)
 [![License](https://img.shields.io/badge/license-not%20chosen-lightgrey)](#license)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
@@ -74,11 +76,12 @@ Limitations worth knowing:
 
 ## Demo / Screenshots
 
-**Live demo:** [simran-kalkeri.github.io/echolens](https://simran-kalkeri.github.io/echolens/)
+**Live demo:** [simran-kalkeri.github.io/echolens/app](https://simran-kalkeri.github.io/echolens/app/)
 
 | Resource | Link |
 | --- | --- |
-| Dashboard (GitHub Pages) | https://simran-kalkeri.github.io/echolens/ |
+| Project site (GitHub Pages) | https://simran-kalkeri.github.io/echolens/ |
+| Dashboard (GitHub Pages) | https://simran-kalkeri.github.io/echolens/app/ |
 | API readiness (Render) | https://echolens-api-0ok3.onrender.com/api/ready |
 | Swagger UI | https://echolens-api-0ok3.onrender.com/docs |
 | OpenAPI schema | https://echolens-api-0ok3.onrender.com/openapi.json |
@@ -128,6 +131,8 @@ echolens/
 ├── eval/                 # Evaluation runner, trend injection, regression thresholds
 ├── tests/                # API contract, guardrail, citation and regression tests
 ├── web/                  # Next.js dashboard (app/, components/, lib/ incl. mock data)
+├── site/                 # Static project site served at /echolens/ (data.js from scripts/)
+├── scripts/              # build_site_data.py: refreshes the project site's numbers
 ├── data/                 # Shipped gold/theme tables, search shards, serving JSON, labels, run logs, LLM cache
 ├── architectures/        # Excalidraw diagrams, PNG/SVG exports, generator scripts
 ├── docs/                 # API contract (TypeScript) and evaluation report
@@ -359,9 +364,11 @@ The live backend is at https://echolens-api-0ok3.onrender.com. Free instances sl
 
 1. In repository settings, set GitHub Pages to deploy from **GitHub Actions**.
 2. Add a repository **variable** `NEXT_PUBLIC_API_URL` with the backend base URL (no `/api` suffix). It is public; never put a key here.
-3. Run the [Deploy dashboard to GitHub Pages](https://github.com/simran-kalkeri/echolens/actions/workflows/deploy-pages.yml) workflow or push a change under `web/` to `main`.
+3. Run the [Deploy site and dashboard to GitHub Pages](https://github.com/simran-kalkeri/echolens/actions/workflows/deploy-pages.yml) workflow or push a change under `web/` or `site/` to `main`.
 
-The workflow builds a static export with `GITHUB_PAGES=true` and publishes `web/out/`. The base path in `web/next.config.ts` is `/echolens`; change it if the repository is renamed. Changing the API URL requires a rebuild.
+The workflow builds a static export of the dashboard with `GITHUB_PAGES=true`, then publishes the project site from `site/` at `/echolens/` and the dashboard from `web/out/` at `/echolens/app/`. The dashboard's base path in `web/next.config.ts` is `/echolens/app`; change it if the repository is renamed. Changing the API URL requires a rebuild. Old dashboard links such as `/echolens/themes/` are forwarded to `/echolens/app/themes/` by `site/404.html`.
+
+The project site is plain HTML, CSS and JavaScript with no build step. Its numbers, incidents and cited messages come from `site/assets/data.js`, which `python scripts/build_site_data.py` regenerates from the committed `data/` artifacts.
 
 ### Docker
 

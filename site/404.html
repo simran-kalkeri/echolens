@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found: EchoLens</title>
+<script>
+  // The dashboard moved from /echolens/<view>/ to /echolens/app/<view>/. Send old links there.
+  (function () {
+    var m = location.pathname.match(/^\/echolens\/(alerts|analyst|eval|explorer|galaxy|graph|pipeline|themes)(\/.*)?$/);
+    if (m) location.replace("/echolens/app/" + m[1] + (m[2] || "/") + location.search + location.hash);
+  })();
+</script>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 1.05rem/1.6 system-ui, sans-serif; background: #edf1f3; color: #102330; }
+  main { max-width: 460px; padding: 24px; }
+  a { color: #2a6fc0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>That page isn't here</h1>
+  <p>Go to the <a href="/echolens/">EchoLens project page</a> or straight to the <a href="/echolens/app/">live dashboard</a>.</p>
+</main>
+</body>
+</html>

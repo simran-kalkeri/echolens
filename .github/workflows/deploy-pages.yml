@@ -1,10 +1,11 @@
-name: Deploy dashboard to GitHub Pages
+name: Deploy site and dashboard to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
       - "web/**"
+      - "site/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -40,10 +41,16 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Build static dashboard
         run: npm run build
+      - name: Assemble project site and dashboard
+        working-directory: .
+        run: |
+          mkdir -p _site/app
+          cp -R site/. _site/
+          cp -R web/out/. _site/app/
       - name: Upload static site
         uses: actions/upload-pages-artifact@v4
         with:
-          path: web/out
+          path: _site
 
   deploy:
     needs: build

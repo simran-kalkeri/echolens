@@ -9,7 +9,8 @@ const nextConfig: NextConfig = {
   ...(isGitHubPages
     ? {
         output: "export",
-        basePath: "/echolens",
+        // The project site owns /echolens/; the dashboard is served under /echolens/app/.
+        basePath: "/echolens/app",
         trailingSlash: true,
         images: { unoptimized: true },
       }
