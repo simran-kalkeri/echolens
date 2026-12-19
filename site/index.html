@@ -4,223 +4,125 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EchoLens: find the complaint that just started</title>
-<meta name="description" content="EchoLens reads 207,552 app reviews and support tweets, groups them into themes, flags the days a theme suddenly jumps, and writes summaries that cite the messages behind them.">
-<meta property="og:title" content="EchoLens">
-<meta property="og:description" content="Customer feedback intelligence: themes, spike detection and a cited AI analyst over 207,552 real messages.">
-<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<meta name="description" content="EchoLens reads 207,552 app reviews and support tweets, groups them by topic and raises the alarm when a crowd forms around one. Walk through six real spikes, one person per message.">
+<link rel="icon" href="assets/mark.svg?v=4" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=1">
+<link href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <script>
   (function () {
-    var t = localStorage.getItem("echolens-theme");
-    if (t) document.documentElement.dataset.theme = t;
+    var t = null;
+    try { t = localStorage.getItem("echolens-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
   })();
 </script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-
-<header class="top">
-  <div class="wrap top-in">
-    <a class="brand" href="#" aria-label="EchoLens, back to top">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="9" cy="16" r="3.2"/><path d="M14 9.5a9 9 0 0 1 0 13"/><path d="M19 5.5a14.5 14.5 0 0 1 0 21"/><path d="M24 2a19.5 19.5 0 0 1 0 28"/></svg>
-      <span>EchoLens</span>
-    </a>
-    <nav class="nav" aria-label="Sections">
-      <a href="#incidents">Incidents</a>
-      <a href="#how">How it works</a>
-      <a href="#results">Results</a>
-      <a href="#live">Live system</a>
-      <a href="#run">Run it</a>
-    </nav>
-    <div class="top-act">
-      <button class="icon-btn" id="theme" type="button" aria-label="Switch colour theme">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" class="fill"/></svg>
-      </button>
-      <a class="icon-btn" href="https://github.com/simran-kalkeri/echolens" aria-label="Source code on GitHub">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 1.8a10.2 10.2 0 0 0-3.2 19.9c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1 1.6 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.3-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.5-1.3.1-2.7 0 0 .9-.3 2.8 1a9.6 9.6 0 0 1 5.1 0c2-1.3 2.8-1 2.8-1 .6 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.8-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10.2 10.2 0 0 0 12 1.8z"/></svg>
-      </a>
-    </div>
-  </div>
-</header>
-
 <main id="main">
 
-<section class="hero">
-  <div class="wrap hero-in">
-    <h1>Find the complaint that just started.</h1>
-    <div class="hero-side">
-      <p class="lede">EchoLens reads <b data-stat="served">207,552</b> app reviews and support tweets for Spotify, Apple, Amazon, Uber, Delta and Xbox. It groups them into <b data-stat="themes">291</b> themes, flags the days a theme suddenly jumps, and writes a summary that cites the messages behind it.</p>
-      <div class="cta">
-        <a class="btn primary" href="./app/">Open the live dashboard</a>
-        <a class="btn" href="https://echolens-api-0ok3.onrender.com/docs">API on Render</a>
+<section class="hero" id="hero" aria-labelledby="title">
+  <canvas id="crowd" aria-hidden="true"></canvas>
+  <header class="top">
+    <a class="brand" href="#main">EchoLens</a>
+    <nav aria-label="Links">
+      <a href="#said">What they said</a>
+      <a href="#scores">Scores</a>
+      <a href="https://github.com/simran-kalkeri/echolens">GitHub</a>
+    </nav>
+    <button class="sky" id="theme" type="button" aria-label="Switch to night"><i></i></button>
+  </header>
+
+  <div class="say">
+    <h1 id="title">Find the complaint that just started</h1>
+    <p>EchoLens reads app reviews and support tweets, groups them by topic, and raises the alarm when a crowd forms around one.</p>
+    <a class="go" href="./app/">Open the live dashboard</a>
+  </div>
+
+  <div class="square" id="square"></div>
+  <div class="bubble" id="bubble" hidden><p></p><small></small></div>
+
+  <div class="deck">
+    <div class="who" id="who" role="group" aria-label="Choose a crowd"></div>
+    <div class="now">
+      <p class="count" aria-live="polite"><b id="n">0</b><span id="what"></span></p>
+      <div class="time">
+        <svg id="bars" aria-hidden="true" preserveAspectRatio="none"></svg>
+        <input id="day" type="range" min="0" max="59" value="0" step="1" aria-label="Day">
       </div>
-      <p class="api-state" id="api-state" aria-live="polite"><span class="dot" aria-hidden="true"></span><span class="txt">Checking the Render API…</span></p>
+      <p class="hint" id="hint"></p>
     </div>
   </div>
 </section>
 
-<section class="incidents" id="incidents" aria-labelledby="inc-h">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="inc-h">Six spikes it caught</h2>
-      <p>Each chart is one theme's daily message count from the recorded run. The shaded days crossed the alert line, and the summary beside it was written by the analyst from the messages it cites.</p>
-    </div>
-    <div class="tabs" role="tablist" aria-label="Incidents" id="tabs"></div>
-    <article class="incident" id="incident" role="tabpanel" aria-live="polite">
-      <div class="inc-chart">
-        <header class="inc-head">
-          <h3 id="inc-theme"></h3>
-          <p class="inc-meta" id="inc-meta"></p>
-        </header>
-        <div class="legend" aria-hidden="true">
-          <span><i class="sw bar"></i>Messages per day</span>
-          <span><i class="sw flag"></i>Flagged day</span>
-          <span><i class="sw exp"></i>Expected</span>
-          <span><i class="sw lim"></i>Alert line</span>
-        </div>
-        <div class="chart" id="chart"></div>
-        <p class="peak" id="inc-peak"></p>
-      </div>
-      <div class="inc-text">
-        <h4>What the analyst wrote</h4>
-        <p class="summary" id="inc-summary"></p>
-        <h4 class="q-h">The messages it cited <span id="q-count"></span></h4>
-        <ol class="quotes" id="quotes"></ol>
-      </div>
-    </article>
-    <p class="note">Messages are from public datasets and were redacted by the pipeline: handles show as <code>@user</code> and links as <code>&lt;url&gt;</code>.</p>
+<section class="said" id="said" aria-labelledby="said-title">
+  <div class="sum">
+    <h2 id="said-title">What all the shouting was about</h2>
+    <p class="by">EchoLens wrote this, and numbered the messages it used.</p>
+    <p id="summary"></p>
+  </div>
+  <ol id="quotes"></ol>
+</section>
+
+<section class="rings" aria-labelledby="rings-title">
+  <div class="pond" id="pond" role="img" aria-label="Circles drawn to scale: 2.8 million tweets, 287,854 messages kept, 208,593 after cleaning, and 164 alarms"></div>
+  <div class="txt">
+    <h2 id="rings-title">2.8 million tweets in, 164 alarms out</h2>
+    <dl>
+      <div><dt data-k="rawTweets"></dt><dd>support tweets, joined into conversations</dd></div>
+      <div><dt data-k="unified"></dt><dd>messages once Spotify reviews join in</dd></div>
+      <div><dt data-k="clean"></dt><dd>left after removing repeats and personal details</dd></div>
+      <div><dt data-k="alerts"></dt><dd>alarms, across <span data-k="themes"></span> topics</dd></div>
+    </dl>
+    <p>An alarm means one topic got far more messages in a day than its last two weeks would suggest. The circles are drawn to scale. Look for the small one.</p>
   </div>
 </section>
 
-<section class="how" id="how" aria-labelledby="how-h">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="how-h">From 2.8 million tweets to a cited answer</h2>
-      <p>Each step narrows the pile. The bars use a log scale, so every gridline is ten times the one before.</p>
-    </div>
-    <ol class="funnel" id="funnel"></ol>
+<section class="class" aria-labelledby="class-title">
+  <div class="txt">
+    <h2 id="class-title">The big model read 17 in every 1,000</h2>
+    <p>Reading everything with a big AI model is slow and costly. So the big one labelled just <b data-k="teacherLabels"></b> messages, and a small model learned from those and read the rest, <b data-k="throughput"></b> a second.</p>
+    <p>Each person here is a thousandth of the messages. Red means the big model read it.</p>
   </div>
+  <canvas id="school" role="img" aria-label="A thousand small people. Seventeen are red."></canvas>
 </section>
 
-<section class="distil" aria-labelledby="dis-h">
-  <div class="wrap distil-in">
-    <div>
-      <h2 id="dis-h">An LLM labelled 1.7% of it. A small model did the rest.</h2>
-      <p>A Groq-hosted teacher (<code>gpt-oss-120b</code>) labelled <b data-stat="teacherLabels">3,586</b> messages for sentiment, intent, urgency and 14 aspects. A multi-task ModernBERT student learned from those labels on a Kaggle T4 GPU, then labelled the whole corpus at <b data-stat="throughput">521</b> messages a second.</p>
-      <p class="small">Each dot is one in a thousand messages. The highlighted ones are the share the teacher saw.</p>
-    </div>
-    <div class="dots" id="dots" role="img" aria-label="Out of 1,000 dots, 17 are highlighted: the share of messages labelled by the LLM teacher."></div>
+<section class="scores" id="scores" aria-labelledby="scores-title">
+  <div class="txt">
+    <h2 id="scores-title">How good is its hearing?</h2>
+    <p>Scores out of 100. The hollow ring is a simple method doing the same job.</p>
   </div>
+  <div id="track"></div>
+  <p class="small">Feelings, reasons, urgency and products are checked against the big model's labels on 599 messages it hadn't trained on. "Restaurant reviews" is a public test labelled by people. The flag is the goal we set and missed. The <a href="https://github.com/simran-kalkeri/echolens/blob/main/docs/EVALUATION.md">full report</a> has every number.</p>
 </section>
 
-<section class="results" id="results" aria-labelledby="res-h">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="res-h">How well it works</h2>
-      <p>Scores from the recorded run on 24 November 2026, against a simple baseline for each task. The full tables are in the <a href="https://github.com/simran-kalkeri/echolens/blob/main/docs/EVALUATION.md">evaluation report</a>.</p>
-    </div>
-    <div class="legend" aria-hidden="true">
-      <span><i class="sw base"></i>Baseline</span>
-      <span><i class="sw bar"></i>EchoLens</span>
-      <span><i class="sw target"></i>Target it missed</span>
-    </div>
-    <div class="dumbbell" id="dumbbell"></div>
-    <div class="limits">
-      <h3>Read these scores with care</h3>
-      <ul>
-        <li>The classification scores mostly measure agreement with the teacher's labels on 599 test messages. The SemEval-2014 restaurant benchmark (0.849 aspect-category F1) is the separate check against human labels.</li>
-        <li>The search score is for the full hybrid pipeline. The free Render API runs plain BM25 to fit in memory, which scored 0.353 Recall@10 on the same benchmark.</li>
-        <li>Groundedness is the share of claims a judge model found supported by the cited messages. It reached 0.686, short of the 0.80 the project aimed for, and it measures support, not truth.</li>
-        <li>The data is historical: 2017 support tweets and 2022 Spotify reviews, plus a few synthetic surveys that are labelled as such. It is not a live feed.</li>
-      </ul>
-    </div>
+<section class="live" aria-labelledby="live-title">
+  <div class="txt">
+    <h2 id="live-title">Now go and ask it something</h2>
+    <p>Open the dashboard, pick Spotify, and ask the analyst <q>Why are users complaining about shuffle?</q></p>
+    <p class="state" id="state" aria-live="polite" data-api="wait">Knocking on the server's door…</p>
+    <p class="btns"><a class="go" href="./app/">Open the live dashboard</a> <a href="https://echolens-api-0ok3.onrender.com/docs">See the API</a></p>
   </div>
-</section>
-
-<section class="live" id="live" aria-labelledby="live-h">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="live-h">Try the live system</h2>
-      <p>The dashboard is a static site on GitHub Pages. It reads from a FastAPI backend on Render's free plan, which sleeps when idle and takes about a minute to wake. This page has already sent it a wake-up call.</p>
-    </div>
-    <div class="live-grid">
-      <a class="live-card main" href="./app/">
-        <span class="lc-k">Dashboard</span>
-        <span class="lc-t">Open the live dashboard</span>
-        <span class="lc-d">Nine views: overview, themes, emerging issues, the AI analyst, a feedback explorer, a knowledge graph, a 3D embedding galaxy, the pipeline and the evaluation.</span>
-        <span class="lc-u">simran-kalkeri.github.io/echolens/app</span>
-      </a>
-      <a class="live-card" href="https://echolens-api-0ok3.onrender.com/docs">
-        <span class="lc-k">Render</span>
-        <span class="lc-t">API docs (Swagger)</span>
-        <span class="lc-d">Every endpoint the dashboard uses, with request forms you can run in the browser.</span>
-        <span class="lc-u">echolens-api-0ok3.onrender.com/docs</span>
-      </a>
-      <div class="live-card status" id="status-card">
-        <span class="lc-k">Render</span>
-        <span class="lc-t">API status</span>
-        <dl class="status-list" id="status-list">
-          <div><dt>State</dt><dd id="st-state">Checking…</dd></div>
-          <div><dt>Records</dt><dd id="st-count">–</dd></div>
-          <div><dt>Analyst</dt><dd id="st-analyst">–</dd></div>
-          <div><dt>Search</dt><dd id="st-search">–</dd></div>
-        </dl>
-        <span class="lc-u"><a href="https://echolens-api-0ok3.onrender.com/api/ready">/api/ready</a> <a href="https://echolens-api-0ok3.onrender.com/openapi.json">openapi.json</a></span>
-      </div>
-    </div>
-    <div class="try">
-      <h3>Something to try</h3>
-      <p>Pick Spotify, open a theme to read its evidence, then ask the analyst: <q>Why are users complaining about shuffle?</q> Its answer streams in with <code>[#id]</code> citations, and each claim gets a support score.</p>
-      <p class="small">To keep the free deployment affordable, the analyst admits 3 questions per visitor every 15 minutes and 20 a day across everyone. The rest of the dashboard has no limit.</p>
-    </div>
-  </div>
-</section>
-
-<section class="run" id="run" aria-labelledby="run-h">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="run-h">Run it yourself</h2>
-      <p>The repository ships the processed data, so a fresh clone can serve the dashboard without re-running Spark or training. You only need a Groq key for the analyst.</p>
-    </div>
-    <div class="cmds">
-      <figure class="cmd">
-        <figcaption>API, from the repository root</figcaption>
-        <pre><code>python3.11 -m venv .venv &amp;&amp; source .venv/bin/activate
+  <div class="board">
+    <h3>Run it yourself</h3>
+    <pre id="cmd">git clone https://github.com/simran-kalkeri/echolens
+cd echolens
 pip install -r requirements-api-base.txt
 cp .env.example .env
-uvicorn api.main:app --port 8000</code></pre>
-        <button class="copy" type="button">Copy</button>
-      </figure>
-      <figure class="cmd">
-        <figcaption>Dashboard, from <code>web/</code></figcaption>
-        <pre><code>npm ci
-cp .env.example .env.local
-npm run dev</code></pre>
-        <button class="copy" type="button">Copy</button>
-      </figure>
-      <figure class="cmd">
-        <figcaption>Query the hosted API</figcaption>
-        <pre><code>curl "https://echolens-api-0ok3.onrender.com/api/feedback?ws=spotify&amp;q=shuffle&amp;sentiment=negative&amp;page_size=5"</code></pre>
-        <button class="copy" type="button">Copy</button>
-      </figure>
-    </div>
-    <p class="small">Leave <code>NEXT_PUBLIC_API_URL</code> unset and the dashboard runs on built-in mock data with a simulated analyst. Rebuilding the pipeline needs Docker for Spark and Kaggle GPU quota; the <a href="https://github.com/simran-kalkeri/echolens#usage">README</a> has every step.</p>
+uvicorn api.main:app --port 8000</pre>
+    <button type="button" id="copy">Copy</button>
+    <a href="https://github.com/simran-kalkeri/echolens#usage">All the steps</a>
   </div>
 </section>
 
+<footer>
+  <p>By <a href="https://github.com/simran-kalkeri">Simran Kalkeri</a>. Messages come from two public Kaggle sets, <a href="https://www.kaggle.com/datasets/mfaaris/spotify-app-reviews-2022">Spotify reviews (2022)</a> and <a href="https://www.kaggle.com/datasets/thoughtvector/customer-support-on-twitter">support tweets (2017)</a>, with names and links removed. EchoLens isn't connected to any company shown.</p>
+</footer>
 </main>
 
-<footer class="foot">
-  <div class="wrap foot-in">
-    <p><b>EchoLens</b> by Simran Kalkeri. Source on <a href="https://github.com/simran-kalkeri/echolens">GitHub</a>.</p>
-    <p>Data: <a href="https://www.kaggle.com/datasets/mfaaris/spotify-app-reviews-2022">Spotify app reviews (2022)</a> and <a href="https://www.kaggle.com/datasets/thoughtvector/customer-support-on-twitter">Customer Support on Twitter</a> on Kaggle. Company names identify where the public messages were sent; EchoLens is not affiliated with any of them.</p>
-  </div>
-</footer>
-
 <script src="assets/data.js?v=1"></script>
-<script src="assets/app.js?v=1"></script>
+<script type="module" src="assets/app.js?v=4"></script>
 </body>
 </html>
