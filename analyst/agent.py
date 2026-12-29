@@ -12,7 +12,7 @@ import re
 import os
 from typing import Iterator
 
-from analyst.llm import FAST_MODEL, MODEL, chat, chat_json
+from analyst.llm import CallBudget, FAST_MODEL, MODEL, chat, chat_json
 from api.store import ASPECT_LABELS, feedback_by_ids, q
 
 # Accepts [#rv_123] and the [rv_123] variant models often emit; ids always start with rv_/tk_/sv_.
@@ -22,10 +22,26 @@ CITE_RE = re.compile(r"\[#?((?:rv|tk|sv)_-?[A-Za-z0-9_]+)\]")
 BARE_ID_RE = re.compile(r"(?<![\[#\w-])((?:rv|tk|sv)_-?[0-9]+)(?![\w\]])")
 
 
+# One bracket holding several ids, or the 【id】 style that gpt-oss falls back to.
+GROUP_RE = re.compile(r"[\[【(]([^\[\]【】()]*?(?:rv|tk|sv)_-?[A-Za-z0-9_]+[^\[\]【】()]*)[\]】)]")
+ID_RE = re.compile(r"(?:rv|tk|sv)_-?[A-Za-z0-9_]+")
+
+
+def _split_group(m: re.Match) -> str:
+    """[#rv_1, #rv_2] and 【rv_1†L3】 -> [#rv_1][#rv_2]. A bracket that also holds prose is left alone."""
+    rest = re.sub(r"†\S*|\b(?:ids?|sources?|and)\b|[#,;:&\s]", "", ID_RE.sub("", m.group(1)), flags=re.I)
+    prose = rest and not m.group(0).startswith("【")
+    return m.group(0) if prose else "".join(f"[#{i}]" for i in ID_RE.findall(m.group(1)))
+
+
 def normalize_citations(text: str, valid) -> str:
     """Rewrite every citation to the canonical [#id] form and drop ids not in `valid` (hallucinated)."""
+    text = re.sub(r"(?<=\b(?:rv|tk|sv)_)[‐‑‒–−](?=\d)", "-", text)     # ids start with a minus; models print fancy dashes
+    text = GROUP_RE.sub(_split_group, text)
+    text = re.sub(r"【[^】]*】", "", text)     # markers that name no feedback id, e.g. 【1】
     text = BARE_ID_RE.sub(lambda m: f"[#{m.group(1)}]" if m.group(1) in valid else m.group(0), text)
     return CITE_RE.sub(lambda m: f"[#{m.group(1)}]" if m.group(1) in valid else "", text)
+
 
 TOOLS = [
     {"type": "function", "function": {
@@ -125,6 +141,14 @@ Claims with no citations can only be supported by the statistics. Be strict.
 Return JSON {"claims":[{"i":<index>,"supported":true|false}]}"""
 
 
+def plain(text: str) -> str:
+    """A claim as shown in the checked list: no citations and no markdown marks."""
+    text = re.sub(r"\*\*|__|`", "", CITE_RE.sub("", text))
+    text = re.sub(r"^\s*(?:[-*•]|\d+\.)\s+", "", text)
+    text = re.sub(r"(?<!\w)\*(?=\S)|(?<=\S)\*(?!\w)", "", text)      # *italics*
+    return re.sub(r"\s+([.,;:!?])", r"\1", re.sub(r"\s+", " ", text)).strip()
+
+
 def claim_units(answer: str) -> list[str]:
     """A claim unit = a top-level bullet together with its nested lines, or a plain paragraph sentence.
     Headings and bold-only titles are not claims."""
@@ -134,7 +158,7 @@ def claim_units(answer: str) -> list[str]:
             continue
         indented = line.startswith((" ", "	")) and units
         if indented:
-            units[-1] += " " + line.strip()
+            units[-1] += " " + re.sub(r"^[-*•]\s+", "", line.strip())
         elif line.lstrip().startswith(("-", "*", "•")) or re.match(r"\s*\d+\.", line):
             units.append(line.strip())
         else:
@@ -152,7 +176,7 @@ def verify_claims(answer: str, evidence: dict[str, str], stats_blob: str, budget
     claims = []
     for s in sentences:
         ids = CITE_RE.findall(s)
-        claims.append({"text": CITE_RE.sub("", s).strip(" -*"), "citation_ids": ids, "supported": False})
+        claims.append({"text": plain(s), "citation_ids": ids, "supported": False})
     payload = [{"i": i, "claim": c["text"], "cited": [evidence.get(x, "<missing>")[:300] for x in c["citation_ids"]]}
                for i, c in enumerate(claims)]
     if payload:
@@ -162,6 +186,29 @@ def verify_claims(answer: str, evidence: dict[str, str], stats_blob: str, budget
             if 0 <= i < len(claims):
                 claims[i]["supported"] = ok[i]
     return claims
+
+
+CITE_AGAIN = """Your answer cites no feedback. Write it again with the same findings, and after each claim about what customers say put the exact ids it rests on, like [#rv_-81234].
+Use only these ids: {ids}
+Remove claims that none of the feedback supports. If the feedback does not answer the question, say so."""
+
+
+def _cite_again(messages, answer, evidence, budget=None) -> str:
+    """One more try for an answer without a single source. Keeps the first answer if that fails too."""
+    own = None
+    if budget:      # one call, and leave a call and 25 seconds for the claim check
+        if budget.remaining_calls < 2:
+            return answer
+        budget.remaining_calls -= 1
+        own = CallBudget(deadline=budget.deadline - 25, remaining_calls=1)
+    ask = [*messages, {"role": "assistant", "content": answer},
+           {"role": "user", "content": CITE_AGAIN.format(ids=", ".join(list(evidence)[:40]))}]
+    try:
+        again = normalize_citations(chat(ask, max_tokens=900, budget=own).get("content") or "", evidence)
+    except Exception as e:
+        print(f"[analyst] citation retry failed: {type(e).__name__}", flush=True)
+        return answer
+    return again if CITE_RE.search(again) else answer
 
 
 def run_agent(ws: str, question: str, max_rounds: int = 5, budget=None) -> Iterator[dict]:
@@ -210,9 +257,11 @@ def run_agent(ws: str, question: str, max_rounds: int = 5, budget=None) -> Itera
         messages.append({"role": "user", "content": "Now write the final answer with [#id] citations."})
         answer = chat(messages, max_tokens=900, budget=budget).get("content") or ""
 
-    answer = re.sub(r"【[^】]*】", "", answer)          # drop non-standard citation markers
-    # Strip citations to ids the tools never returned (hallucinated ids).
+    # Canonical citations only, and none to ids the tools never returned (hallucinated ids).
     answer = normalize_citations(answer, evidence)
+    if evidence and answer.strip() and not CITE_RE.search(answer):
+        yield {"type": "status", "text": "Adding the missing sources"}
+        answer = _cite_again(messages, answer, evidence, budget)
     for chunk in re.findall(r"\S+\s*", answer):
         yield {"type": "token", "text": chunk}
     yield {"type": "status", "text": "Verifying claims against cited evidence"}
