@@ -257,7 +257,7 @@ new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { $("track").class
 
 /* ---------- is the server awake? ---------- */
 const state = $("state"), say = (k, t) => { state.dataset.api = k; state.textContent = t; };
-async function knock(tries) {
+async function knock(until = Date.now() + 180000) {
   const slow = setTimeout(() => say("wait", "Waking the free server. This can take a minute."), 2500);
   try {
     const r = await fetch(API + "/api/ready", { cache: "no-store", signal: AbortSignal.timeout(75000) });
@@ -266,8 +266,8 @@ async function knock(tries) {
     say("up", `The server is awake, with ${num(j.feedback_count)} messages loaded.`);
   } catch {
     clearTimeout(slow);
-    if (tries) { say("wait", "Still waking the server…"); setTimeout(() => knock(tries - 1), 4000); }
-    else say("down", "The server isn't answering yet. Give it another minute.");
+    if (Date.now() < until) { say("wait", "Waking the free server. This can take a minute."); setTimeout(() => knock(until), 4000); }
+    else say("down", "The server isn't answering. Try again in a few minutes.");
   }
 }
 
@@ -296,4 +296,4 @@ let last = performance.now(), on = true, size = "";
 })();
 new IntersectionObserver((e) => { on = e[0].isIntersecting; }).observe(hero);
 new ResizeObserver(() => { const s = hero.clientWidth + "x" + hero.clientHeight; if (s !== size) { size = s; layout(); drawSchool(); } }).observe(hero);
-knock(1);
+knock();

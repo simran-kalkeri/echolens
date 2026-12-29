@@ -18,8 +18,10 @@ import type {
   Urgency,
 } from "./types";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
-export const USING_MOCK = !API_URL;
+import { API_URL, USING_MOCK } from "./env";
+import { answered, awake } from "./wake";
+
+export { API_URL, USING_MOCK };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -30,8 +32,16 @@ export class ApiError extends Error {
 async function get<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
-  const res = await fetch(`${API_URL}${path}${qs.size ? `?${qs}` : ""}`, { headers: { Accept: "application/json" } });
+  const send = () => fetch(`${API_URL}${path}${qs.size ? `?${qs}` : ""}`, { headers: { Accept: "application/json" } });
+  await awake();
+  let res = await send().catch(() => null);
+  if (!res || [502, 503, 504].includes(res.status)) {
+    // it went back to sleep since the last answer
+    await awake(true);
+    res = await send();
+  }
   if (!res.ok) throw new ApiError(res.status, `${res.status} ${res.statusText} — ${path}`);
+  answered();
   return res.json() as Promise<T>;
 }
 
@@ -141,6 +151,8 @@ export async function* askAnalyst(ws: string, question: string, signal?: AbortSi
     yield* (await mock()).mockAnalyst(ws, question, signal);
     return;
   }
+  await awake(); // asking twice would use up the visitor's limit, so make sure it is up first
+  signal?.throwIfAborted();
   const res = await fetch(`${API_URL}/api/analyst/ask`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },

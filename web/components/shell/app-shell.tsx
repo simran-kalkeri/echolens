@@ -22,6 +22,7 @@ import { useAlerts } from "@/lib/queries";
 import { USING_MOCK } from "@/lib/api";
 import { TopBar } from "./top-bar";
 import { BrandMark } from "./brand";
+import { WakeBanner } from "./wake-banner";
 
 const NAV = [
   {
@@ -158,6 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           }
         />
+        <WakeBanner />
         <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
